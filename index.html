@@ -1,0 +1,116 @@
+<!doctype html>
+document.querySelectorAll('.nav button').forEach(function (b) {
+  b.onclick = function () { switchTab(b.getAttribute('data-tab')); };
+});
+byId('goFirstCase').onclick = function () { switchTab('tab-cases'); };
+byId('hero').addEventListener('pointerdown', function (e) {
+  var r = byId('wrap').getBoundingClientRect();
+  doTap(tapValue(), e.clientX - r.left - 12, e.clientY - r.top - 12);
+  save(); render();
+});
+byId('buyAuto').onclick = function () {
+  if (!st.auto && st.coins >= 1000) { st.coins -= 1000; st.auto = true; save(); render(); }
+};
+byId('buyTps').onclick = function () {
+  var p = st.tps * 500;
+  if (st.coins >= p) { st.coins -= p; st.tps += 1; save(); render(); }
+};
+byId('btnDaily').onclick = function () {
+  if (Date.now() - st.dailyAt < 86400000) return;
+  st.dailyAt = Date.now();
+  st.coins += 5000;
+  byId('caseLog').textContent = 'Ежедневный бонус: +5000';
+  save(); render();
+};
+byId('btnWheel').onclick = function () {
+  if (Date.now() - st.wheelAt < 86400000) return;
+  var prizes = new Array(2000, 5000, 10000, 15000, 25000, 50000);
+  var win = prizes[Math.floor(Math.random() * prizes.length)];
+  st.wheelAt = Date.now();
+  st.coins += win;
+  byId('caseLog').textContent = 'Рулетка: +' + win;
+  save(); render();
+};
+byId('questsBox').addEventListener('click', function (e) {
+  var btn = e.target.closest('button');
+  if (!btn) return;
+  var q = QUESTS.find(function (x) { return x.id === btn.getAttribute('data-q'); });
+  if (q && st.qDone.indexOf(q.id) === -1) { st.qDone.push(q.id); st.coins += q.reward; save(); render(); }
+});
+byId('casesList').addEventListener('click', function (e) {
+  var btn = e.target.closest('button');
+  if (!btn) return;
+  var oid = btn.getAttribute('data-open');
+  var bid = btn.getAttribute('data-bat');
+  if (oid) {
+    var cs = CASES.find(function (x) { return String(x.id) === oid; });
+    if (!cs || st.coins < cs.price) { byId('caseLog').textContent = 'Не хватает монет'; return; }
+    st.coins -= cs.price;
+    st.opened += 1;
+    var drop = rollCase(cs);
+    addCard(drop);
+    byId('caseLog').textContent = 'Выпало: ' + RAR[drop.rarity].label + ' (' + drop.file + ')';
+    save(); render();
+  }
+  if (bid) {
+    var cb = CASES.find(function (x) { return String(x.id) === bid; });
+    if (!cb || st.coins < cb.price) { byId('caseLog').textContent = 'Не хватает монет'; return; }
+    st.coins -= cb.price;
+    st.opened += 1;
+    var myDrop = rollCase(cb);
+    var botDrop = rollCase(cb);
+    var myR = RAR[myDrop.rarity].rank;
+    var botR = RAR[botDrop.rarity].rank;
+    if (myR > botR) {
+      st.wins += 1;
+      st.coins += cb.price;
+      addCard(myDrop);
+      addCard(botDrop);
+      byId('caseLog').textContent = 'Победа в батле: забрал обе карточки и ставку';
+    } else if (myR === botR) {
+      st.coins += cb.price;
+      byId('caseLog').textContent = 'Ничья в батле: ставка возвращена';
+    } else {
+      byId('caseLog').textContent = 'Бот победил (' + RAR[botDrop.rarity].label + ')';
+    }
+    save(); render();
+  }
+});
+byId('bgList').addEventListener('click', function (e) {
+  var b = e.target.closest('button');
+  if (b) { st.bg = b.getAttribute('data-bg'); save(); render(); }
+});
+byId('patList').addEventListener('click', function (e) {
+  var b = e.target.closest('button');
+  if (b) { st.pat = b.getAttribute('data-pat'); save(); render(); }
+});
+byId('musList').addEventListener('click', function (e) {
+  var b = e.target.closest('button');
+  if (b) { st.mus = b.getAttribute('data-mus'); applyMusic(); save(); render(); }
+});
+byId('invList').addEventListener('click', function (e) {
+  var b = e.target.closest('button');
+  if (!b) return;
+  var eq = b.getAttribute('data-eq');
+  var sell = b.getAttribute('data-sell');
+  if (eq) { st.eq = eq; save(); render(); }
+  if (sell && st.inv.length > 1) {
+    var idx = st.inv.findIndex(function (c) { return c.uid === sell; });
+    if (idx !== -1) {
+      var removed = st.inv.splice(idx, 1)[0];
+      st.coins += RAR[removed.rarity].sell;
+      if (st.eq === sell) st.eq = st.inv[0].uid;
+      save(); render();
+    }
+  }
+});
+setInterval(function () {
+  if (st.auto && activeCard()) {
+    for (var i = 0; i < st.tps; i++) doTap(tapValue(), null, null);
+    save(); render();
+  }
+}, 1000);
+render();
+</script>
+</body>
+</html>
